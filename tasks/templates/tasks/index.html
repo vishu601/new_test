@@ -1,0 +1,122 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>DevOps Master - Task Dashboard</title>
+    <script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+</head>
+<body class="bg-slate-900 text-slate-100 font-sans min-h-screen">
+
+    <nav class="bg-slate-800 border-b border-slate-700 px-6 py-4 flex justify-between items-center shadow-lg">
+        <div class="flex items-center space-x-3">
+            <div class="bg-indigo-600 p-2 rounded-lg text-white">
+                <i class="fa-solid fa-server text-xl animate-pulse"></i>
+            </div>
+            <span class="text-xl font-bold tracking-wider bg-gradient-to-r from-indigo-400 to-cyan-400 bg-clip-text text-transparent">DEVOPS CONTROL CENTER</span>
+        </div>
+        <div class="flex items-center space-x-2 bg-slate-700/50 px-3 py-1.5 rounded-full border border-slate-600">
+            <span class="w-2.5 h-2.5 bg-emerald-500 rounded-full animate-ping"></span>
+            <span class="text-xs font-semibold text-emerald-400 uppercase tracking-wider">System Live</span>
+        </div>
+    </nav>
+
+    <main class="max-w-6xl mx-auto p-6 grid grid-cols-1 md:grid-cols-3 gap-6">
+        
+        <div class="bg-slate-800 p-6 rounded-2xl border border-slate-700 shadow-xl h-fit">
+            <h2 class="text-lg font-bold mb-4 flex items-center gap-2 text-indigo-400">
+                <i class="fa-solid fa-plus-circle"></i> Create New Deployment Task
+            </h2>
+            <form id="taskForm" class="space-y-4">
+                <div>
+                    <label class="block text-xs font-semibold text-slate-400 uppercase tracking-wider mb-2">Task Title</label>
+                    <input type="text" id="taskTitle" required placeholder="e.g., Setup Kubernetes Cluster" 
+                        class="w-full bg-slate-900 border border-slate-700 rounded-xl px-4 py-3 text-slate-200 focus:outline-none focus:border-indigo-500 transition-colors">
+                </div>
+                <div>
+                    <label class="block text-xs font-semibold text-slate-400 uppercase tracking-wider mb-2">Description</label>
+                    <textarea id="taskDesc" rows="3" placeholder="Describe the deployment steps..." 
+                        class="w-full bg-slate-900 border border-slate-700 rounded-xl px-4 py-3 text-slate-200 focus:outline-none focus:border-indigo-500 transition-colors"></textarea>
+                </div>
+                <button type="submit" 
+                    class="w-full bg-indigo-600 hover:bg-indigo-500 text-white font-bold py-3 px-4 rounded-xl transition-all shadow-lg shadow-indigo-600/30 active:scale-95 cursor-pointer">
+                    <i class="fa-solid fa-paper-plane mr-2"></i> Deploy Task
+                </button>
+            </form>
+        </div>
+
+        <div class="md:col-span-2 bg-slate-800 p-6 rounded-2xl border border-slate-700 shadow-xl">
+            <div class="flex justify-between items-center mb-6">
+                <h2 class="text-lg font-bold flex items-center gap-2 text-cyan-400">
+                    <i class="fa-solid fa-list-check"></i> Active Pipelines / Tasks
+                </h2>
+                <span id="taskCount" class="bg-slate-700 text-slate-300 text-xs font-bold px-3 py-1 rounded-full border border-slate-600">0 Total</span>
+            </div>
+
+            <div id="taskList" class="space-y-3 max-h-[500px] overflow-y-auto pr-2">
+                <div id="noTasks" class="text-center py-12 text-slate-500">
+                    <i class="fa-solid fa-folder-open text-4xl mb-3 block"></i>
+                    <p>No deployment tasks found. Start by creating one!</p>
+                </div>
+            </div>
+        </div>
+    </main>
+
+    <script>
+        const API_URL = '/api/tasks/';
+
+        // Fetch Tasks from Django API
+        async function fetchTasks() {
+            const res = await fetch(API_URL);
+            const tasks = await res.json();
+            const list = document.getElementById('taskList');
+            document.getElementById('taskCount').innerText = `${tasks.length} Total`;
+            
+            if(tasks.length === 0) {
+                list.innerHTML = `
+                    <div id="noTasks" class="text-center py-12 text-slate-500">
+                        <i class="fa-solid fa-folder-open text-4xl mb-3 block"></i>
+                        <p>No deployment tasks found. Start by creating one!</p>
+                    </div>`;
+                return;
+            }
+
+            list.innerHTML = '';
+            tasks.forEach(task => {
+                const item = document.createElement('div');
+                item.className = "bg-slate-900 border border-slate-700/50 p-4 rounded-xl flex justify-between items-center hover:border-slate-600 transition-all shadow-sm";
+                item.innerHTML = `
+                    <div>
+                        <h3 class="font-bold text-slate-200">${task.title}</h3>
+                        <p class="text-sm text-slate-400 mt-1">${task.description || 'No description provided.'}</p>
+                    </div>
+                    <span class="px-3 py-1 rounded-full text-xs font-bold ${task.completed ? 'bg-emerald-500/10 text-emerald-400 border border-emerald-500/20' : 'bg-amber-500/10 text-amber-400 border border-amber-500/20'}">
+                        ${task.completed ? '<i class="fa-solid fa-check-circle mr-1"></i> Success' : '<i class="fa-solid fa-spinner animate-spin mr-1"></i> Pending'}
+                    </span>
+                `;
+                list.appendChild(item);
+            });
+        }
+
+        // Handle Form Submit
+        document.getElementById('taskForm').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const title = document.getElementById('taskTitle').value;
+            const description = document.getElementById('taskDesc').value;
+
+            await fetch(API_URL, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ title, description, completed: false })
+            });
+
+            document.getElementById('taskForm').reset();
+            fetchTasks(); // Refresh List
+        });
+
+        // Load initially
+        fetchTasks();
+    </script>
+</body>
+</html>
